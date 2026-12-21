@@ -1,0 +1,42 @@
+{
+  "scenario": "fictional training example, revised resource scenario",
+  "constants": {
+    "groups": 2,
+    "controls_per_run": 2,
+    "capacity": 12,
+    "samples_per_pack": 5,
+    "pack_cost": 20,
+    "run_cost": 15,
+    "minutes_per_unit": 4,
+    "setup_minutes": 10,
+    "budget_cap": 100,
+    "booking_minutes": 90
+  },
+  "variables": [
+    {"id": "replicates_per_group", "values": [2, 3, 4, 5, 6], "unit": "independent units", "source": "fictional design choices"},
+    {"id": "runs", "values": [1, 2], "unit": "runs", "source": "fictional booking options"}
+  ],
+  "derived": [
+    {"id": "units", "expr": "groups*replicates_per_group + controls_per_run*runs", "unit": "units"},
+    {"id": "max_run_load", "expr": "ceil(groups*replicates_per_group/runs) + controls_per_run", "unit": "units"},
+    {"id": "packs", "expr": "ceil(units/samples_per_pack)", "unit": "packs"},
+    {"id": "cost", "expr": "packs*pack_cost + runs*run_cost", "unit": "example currency units"},
+    {"id": "minutes", "expr": "units*minutes_per_unit + runs*setup_minutes", "unit": "min"},
+    {"id": "budget_slack", "expr": "budget_cap-cost", "unit": "example currency units"},
+    {"id": "time_slack", "expr": "booking_minutes-minutes", "unit": "min"}
+  ],
+  "constraints": [
+    {"id": "run_capacity", "lhs": "max_run_load", "op": "<=", "rhs": "capacity", "unit": "units", "source": "fictional per-run load cap"},
+    {"id": "budget", "lhs": "cost", "op": "<=", "rhs": "budget_cap", "unit": "example currency units", "source": "fictional revised budget cap"},
+    {"id": "booking", "lhs": "minutes", "op": "<=", "rhs": "booking_minutes", "unit": "min", "source": "fictional single shared time window"}
+  ],
+  "objectives": [
+    {"id": "replication", "expr": "replicates_per_group", "direction": "max", "source": "fictional objective"},
+    {"id": "expense", "expr": "cost", "direction": "min", "source": "fictional tie break"}
+  ],
+  "candidates": [
+    {"id": "training-A", "version": "v1", "values": {"replicates_per_group": 6, "runs": 1}},
+    {"id": "training-B", "version": "v2", "values": {"replicates_per_group": 6, "runs": 2}},
+    {"id": "training-C", "version": "v3", "values": {"replicates_per_group": 4, "runs": 1}}
+  ]
+}

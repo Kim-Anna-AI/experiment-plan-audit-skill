@@ -1,0 +1,26 @@
+{
+  "facts": [
+    {"id":"groups","file":"demo_source_contract.json","locator":{"json_pointer":"/groups"},"value":2,"unit":"groups"},
+    {"id":"controls","file":"demo_source_contract.json","locator":{"json_pointer":"/controls_per_run"},"value":2,"unit":"units"},
+    {"id":"capacity","file":"demo_source_contract.json","locator":{"json_pointer":"/capacity"},"value":12,"unit":"units"},
+    {"id":"pack_size","file":"demo_source_contract.json","locator":{"json_pointer":"/samples_per_pack"},"value":5,"unit":"units/pack"},
+    {"id":"pack_price","file":"demo_source_contract.json","locator":{"json_pointer":"/pack_cost"},"value":20,"unit":"fictional currency/pack"},
+    {"id":"run_fee","file":"demo_source_contract.json","locator":{"json_pointer":"/run_cost"},"value":15,"unit":"fictional currency"},
+    {"id":"minutes_per_unit","file":"demo_source_contract.json","locator":{"json_pointer":"/minutes_per_unit"},"value":4,"unit":"min/unit"},
+    {"id":"setup","file":"demo_source_contract.json","locator":{"json_pointer":"/setup_minutes"},"value":10,"unit":"min"},
+    {"id":"booking_end","file":"demo_source_contract.json","locator":{"json_pointer":"/booking_end"},"value":50,"unit":"min"},
+    {"id":"budget","file":"demo_source_contract.json","locator":{"json_pointer":"/budget_cap"},"value":100,"unit":"fictional currency"},
+    {"id":"replicate_options","file":"demo_source_contract.json","locator":{"json_pointer":"/replicate_options"},"value":[3,4,5]}
+  ],
+  "calculations": [
+    {"id":"n","expr":"4","result_pointer":"/selected_plan/replicates","unit":"independent units/condition"},
+    {"id":"allowed","expr":"n in replicate_options","expected":true},
+    {"id":"units","expr":"groups*n+controls","expected":10,"unit":"units"},
+    {"id":"packs","expr":"ceil(units/pack_size)","expected":2,"unit":"packs"},
+    {"id":"cost","expr":"packs*pack_price+run_fee","result_pointer":"/selected_plan/cost","unit":"fictional currency"},
+    {"id":"end","expr":"setup+units*minutes_per_unit","result_pointer":"/selected_plan/minutes","unit":"min"},
+    {"id":"capacity_ok","expr":"units <= capacity","expected":true},
+    {"id":"booking_ok","expr":"end <= booking_end","expected":true},
+    {"id":"budget_ok","expr":"cost <= budget","expected":true}
+  ]
+}

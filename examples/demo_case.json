@@ -1,0 +1,21 @@
+{
+  "case_id": "fictional-interface-example",
+  "output_contract": {
+    "type": "object",
+    "required": ["case_id", "candidate_evaluations", "selected_plan", "status"],
+    "properties": {
+      "case_id": {"type": "string"},
+      "candidate_evaluations": {"type": "array", "minItems": 3},
+      "selected_plan": {
+        "type": "object",
+        "required": ["replicates", "cost", "minutes"],
+        "properties": {
+          "replicates": {"type": "integer"},
+          "cost": {"type": "number"},
+          "minutes": {"type": "number"}
+        }
+      },
+      "status": {"enum": ["complete", "partial"]}
+    }
+  }
+}

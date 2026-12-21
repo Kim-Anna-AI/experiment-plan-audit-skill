@@ -1,0 +1,55 @@
+{
+  "scenario": "fictional coupled experiment and booking example",
+  "constants": {
+    "groups": 2, "controls": 2, "capacity": 12, "pack_size": 5,
+    "pack_price": 20, "run_fee": 15, "minutes_per_unit": 4,
+    "setup_minutes": 10, "budget": 100, "booking_end": 50
+  },
+  "constant_sources": {
+    "groups": "demo_source_contract.json#/groups",
+    "controls": "demo_source_contract.json#/controls_per_run",
+    "capacity": "demo_source_contract.json#/capacity",
+    "pack_size": "demo_source_contract.json#/samples_per_pack",
+    "pack_price": "demo_source_contract.json#/pack_cost",
+    "run_fee": "demo_source_contract.json#/run_cost",
+    "minutes_per_unit": "demo_source_contract.json#/minutes_per_unit",
+    "setup_minutes": "demo_source_contract.json#/setup_minutes",
+    "budget": "demo_source_contract.json#/budget_cap",
+    "booking_end": "demo_source_contract.json#/booking_end"
+  },
+  "variables": [
+    {"id":"n","values":[3,4,5],"unit":"independent units/condition","source":"demo_source_contract.json#/replicate_options"},
+    {"id":"read_start","values":[5,10,20],"unit":"min","source":"demo_source_contract.json#/measurement_start_options"}
+  ],
+  "derived": [
+    {"id":"units","expr":"groups*n+controls","unit":"units"},
+    {"id":"packs","expr":"ceil(units/pack_size)","unit":"packs"},
+    {"id":"cost","expr":"packs*pack_price+run_fee","unit":"fictional currency"}
+  ],
+  "schedule_models": [
+    {
+      "id":"one_run","source":"demo_source_contract.json#/booking_end",
+      "model":{
+        "time_unit":"min","horizon":[0,{"$expr":"booking_end"}],
+        "resources":[{"id":"device","capacity":1,"windows":[[0,{"$expr":"booking_end"}]]}],
+        "tasks":[
+          {"id":"setup","start":0,"duration":{"$expr":"setup_minutes"},"uses":{"device":1}},
+          {"id":"read","start":{"$expr":"read_start"},"duration":{"$expr":"units*minutes_per_unit"},"uses":{"device":1},"after":[{"task":"setup"}]}
+        ]
+      }
+    }
+  ],
+  "constraints": [
+    {"id":"budget","lhs":"cost","op":"<=","rhs":"budget","unit":"fictional currency","source":"demo_source_contract.json#/budget_cap"},
+    {"id":"capacity","lhs":"units","op":"<=","rhs":"capacity","unit":"units","source":"demo_source_contract.json#/capacity"}
+  ],
+  "objectives": [
+    {"id":"replication","expr":"n","direction":"max"},
+    {"id":"finish","expr":"schedule_end","direction":"min"}
+  ],
+  "candidates": [
+    {"id":"training-A","version":"v1","values":{"n":5,"read_start":10}},
+    {"id":"training-B","version":"v2","values":{"n":4,"read_start":5}},
+    {"id":"training-C","version":"v3","values":{"n":3,"read_start":10}}
+  ]
+}

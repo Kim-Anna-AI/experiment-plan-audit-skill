@@ -1,0 +1,12 @@
+{
+  "coverage_note": "Fictional interface exercise: explicit schema and two arithmetic cross-checks.",
+  "fields": [
+    {"pointer": "/selected_plan/replicates", "type": "integer", "equal_to": {"file": "demo_report.json", "pointer": "/top/0/values/replicates_per_group"}},
+    {"pointer": "/selected_plan/cost", "type": "number", "equal_to": {"file": "demo_report.json", "pointer": "/top/0/derived/cost"}},
+    {"pointer": "/selected_plan/minutes", "type": "number", "equal_to": {"file": "demo_report.json", "pointer": "/top/0/derived/minutes"}}
+  ],
+  "artifacts": [
+    {"path": "demo_report.json", "type": "json"},
+    {"path": "demo_schedule_report.json", "type": "json"}
+  ]
+}

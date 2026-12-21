@@ -1,0 +1,15 @@
+{
+  "scenario": "fictional scheduling demonstration only",
+  "groups": 2,
+  "controls_per_run": 2,
+  "capacity": 12,
+  "samples_per_pack": 5,
+  "pack_cost": 20,
+  "run_cost": 15,
+  "minutes_per_unit": 4,
+  "setup_minutes": 10,
+  "budget_cap": 100,
+  "booking_end": 50,
+  "replicate_options": [3, 4, 5],
+  "measurement_start_options": [5, 10, 20]
+}

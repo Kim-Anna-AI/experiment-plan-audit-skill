@@ -1,0 +1,12 @@
+{
+  "scenario": "fictional selected design scheduling example",
+  "time_unit": "minutes from start of hypothetical booking",
+  "horizon": [0, 90],
+  "resources": [
+    {"id": "instrument", "capacity": 1, "windows": [[0, 90]], "source": "fictional booking rule"}
+  ],
+  "tasks": [
+    {"id": "setup", "duration": 10, "start": 0, "uses": {"instrument": 1}},
+    {"id": "measurement", "duration": 48, "start": 5, "start_options": [5, 10, 30], "uses": {"instrument": 1}, "after": [{"task": "setup", "min_lag": 0}]}
+  ]
+}
