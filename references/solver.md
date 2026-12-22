@@ -1,6 +1,6 @@
 # Auditable finite-domain search
 
-The helper `scripts/plan_search.py` (v3.0.0) requires Python 3.9+ and uses only the standard library. Build the normalized case-specific JSON model from actual case inputs. Keep the normalization traceable to the evidence ledger, including formula definitions, original units and contract versions.
+The helper `scripts/plan_search.py` (v4.0.0) requires Python 3.9+ and uses only the standard library. Use a case-specific model from actual inputs when a reusable finite-domain search saves work. A short direct Python calculation can be faster for simple cases. Keep formula definitions, original units and contract versions traceable to evidence.
 
 ## Model and invocation
 
@@ -19,6 +19,7 @@ When the case requires a before/after scenario audit, pass the earlier search re
 | scenario | Case/scenario/version identifier. |
 | constants | Object with named case values. JSON numbers, strings, booleans, lists and maps can be read in expressions. Use common units and retain their source separately. |
 | constant_sources | Optional object keyed by constant name, each with the original value, unit, file/version and locator. Copied into the search report. |
+| source_bindings | Optional direct bindings from original JSON/CSV/TSV to model constants, variable domains, candidate fields or schedule values. See below. |
 | variables | Ordered list of `{"id":"n","values":[2,3,4],"unit":"samples","source":"file + location"}`. Values must be actual permitted discrete values (numeric, string or boolean). |
 | derived | Ordered list of `{"id":"total","expr":"n*unit_cost","unit":"CNY","source":"file + location"}`. Earlier derived values can be used in later formulas. |
 | constraints | List of numeric comparisons such as `{"id":"budget","lhs":"total","op":"<=","rhs":"budget_cap","unit":"CNY","source":"file + location"}`, or compound Boolean predicates such as `{"id":"compatible","expr":"method in supported_methods","source":"..." }`. Include separate rows for independent hard limits. |
@@ -27,6 +28,30 @@ When the case requires a before/after scenario audit, pass the earlier search re
 | schedule_models | Optional list of conditional schedule variants, each with `id`, `when` Boolean expression, `source` and a concrete schedule `model`. Each assignment must select exactly one variant. |
 
 Use unique identifiers for variables, constants and derived quantities. Decision names and arithmetic names must be valid Python identifiers. Record original names in the corresponding source descriptions. Use exact numeric JSON values, especially for quantities, price and thresholds.
+
+## Bind actual structured source data directly
+
+When the organizer provides machine-readable input, use `source_bindings` to read the actual values instead of transcribing them twice. The target is a JSON pointer into the calculation model; its parent must exist. The source is a path relative to the actual input root and either an exact JSON pointer or a one-based CSV/TSV data row with a column name. Example:
+
+```json
+{
+  "constants": {},
+  "variables": [{"id":"n","unit":"units"}],
+  "source_bindings": [
+    {"target":"/constants/cap","file":"resource.json","json_pointer":"/budget"},
+    {"target":"/constants/price","file":"prices.csv","data_row":2,"column":"price","type":"number"},
+    {"target":"/variables/0/values","file":"case.json","json_pointer":"/allowed_replicates"}
+  ]
+}
+```
+
+Complete the model with derived formulas, constraints, objective and candidates. Run:
+
+```sh
+python3 /skills/weekly-skill/scripts/plan_search.py /app/work/problem.json --input-root /input --out /app/work/search-report.json
+```
+
+Binding preserves exact original numbers and structures. CSV values are strings by default; use type number/integer when needed for arithmetic. JSON numerical values and arrays are read directly. Do explicit unit conversions in derived formulas, and use the actual row/column and source unit. The report retains resolved source value, locator, target and SHA-256. A missing/invalid binding stops execution; correct it from actual input. Use these bindings only where the original file has unambiguous structured values. PDF/prose evidence must be read in context and scientifically interpreted before encoding a decision.
 
 For a numeric comparison, `lhs` and `rhs` are both expressions, with the measured/calculated prospective quantity on the left and hard contractual limit on the right. Allowed operators: <=, <, >=, >, ==, !=. The report includes actual, limit, operator, source, unit and signed slack for inequalities (upper limit minus actual, or actual minus lower limit), absolute difference for numeric equality, and pass/fail/unknown. A strict inequality at equality fails despite zero slack. Use compound Boolean expressions for logical or categorical rules. Do not provide both `expr` and `lhs/op/rhs` in one row.
 
