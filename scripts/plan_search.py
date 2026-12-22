@@ -3,7 +3,6 @@
 
 import argparse
 import ast
-import csv
 import hashlib
 import itertools
 import json
@@ -15,7 +14,7 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-VERSION = "4.0.0"
+VERSION = "3.0.0"
 SCHEDULE_NAMES = {"schedule_start", "schedule_end", "schedule_elapsed", "schedule_usage"}
 
 BINARY = {
@@ -455,106 +454,6 @@ def to_json_value(value):
     raise TypeError(f"not JSON serializable: {type(value).__name__}")
 
 
-def pointer_parts(pointer):
-    if pointer == "":
-        return []
-    if not isinstance(pointer, str) or not pointer.startswith("/"):
-        raise ValueError(f"invalid JSON pointer: {pointer}")
-    return [part.replace("~1", "/").replace("~0", "~") for part in pointer[1:].split("/")]
-
-
-def select_value(document, parts):
-    for part in parts:
-        if isinstance(document, list):
-            if not part.isdecimal() or (len(part) > 1 and part.startswith("0")):
-                raise ValueError(f"invalid array index: {part}")
-            document = document[int(part)]
-        else:
-            document = document[part]
-    return document
-
-
-def set_bound_value(model, target, value):
-    parts = pointer_parts(target)
-    if not parts or parts[0] not in ("constants", "variables", "candidates", "schedule_models"):
-        raise ValueError("source binding targets must be under constants, variables, candidates or schedule_models")
-    if len(parts) < 2:
-        raise ValueError("bind an explicit model value within its parent field")
-    parent = select_value(model, parts[:-1])
-    if isinstance(parent, list):
-        if not parts[-1].isdecimal() or (len(parts[-1]) > 1 and parts[-1].startswith("0")):
-            raise ValueError(f"invalid target array index: {parts[-1]}")
-        parent[int(parts[-1])] = value
-    elif isinstance(parent, dict):
-        parent[parts[-1]] = value
-    else:
-        raise ValueError(f"source binding target has no writable parent: {target}")
-
-
-def bind_source_values(model, input_root):
-    """Read declared original structured facts directly, without retyping values."""
-    bindings = model.get("source_bindings", [])
-    if not bindings:
-        return []
-    if input_root is None:
-        raise ValueError("source_bindings require --input-root pointing to original case files")
-    root = input_root.resolve()
-    sources = {}
-    targets = []
-    resolved = []
-    for binding in bindings:
-        target = binding["target"]
-        parsed_target = pointer_parts(target)
-        if any(parsed_target[:len(old)] == old or old[:len(parsed_target)] == parsed_target for old in targets):
-            raise ValueError(f"duplicate or overlapping source binding target: {target}")
-        targets.append(parsed_target)
-        relative = Path(binding["file"])
-        path = (root / relative).resolve()
-        if relative.is_absolute() or ".." in relative.parts or root not in path.parents or not path.is_file():
-            raise ValueError(f"source binding file absent or outside input root: {relative}")
-        if path not in sources:
-            raw = path.read_bytes()
-            source_hash = hashlib.sha256(raw).hexdigest()
-            if path.suffix.lower() == ".json":
-                document = json.loads(raw.decode("utf-8-sig"), parse_float=Fraction)
-            elif path.suffix.lower() in (".csv", ".tsv"):
-                with path.open(encoding="utf-8-sig", newline="") as stream:
-                    document = list(csv.DictReader(stream, delimiter="\t" if path.suffix.lower() == ".tsv" else ","))
-            else:
-                raise ValueError(f"structured bindings support JSON, CSV and TSV: {relative}")
-            sources[path] = document, source_hash
-        document, source_hash = sources[path]
-        if "json_pointer" in binding and path.suffix.lower() == ".json":
-            value = select_value(document, pointer_parts(binding["json_pointer"]))
-            locator = {"json_pointer": binding["json_pointer"]}
-        elif "data_row" in binding and "column" in binding and path.suffix.lower() in (".csv", ".tsv"):
-            row = binding["data_row"]
-            if type(row) is not int or row < 1:
-                raise ValueError("CSV data_row must be one-based")
-            value = document[row-1][binding["column"]]
-            locator = {"data_row": row, "column": binding["column"]}
-        else:
-            raise ValueError(f"binding locator does not match the source format: {relative}")
-        cast = binding.get("type")
-        if cast in ("number", "integer"):
-            if type(value) not in (int, Fraction, str):
-                raise ValueError(f"numeric source binding has invalid type: {target}")
-            value = Fraction(value.strip() if isinstance(value, str) else value)
-            if cast == "integer":
-                if value.denominator != 1:
-                    raise ValueError(f"nonintegral source value for {target}")
-                value = value.numerator
-        elif cast == "string":
-            if not isinstance(value, str):
-                raise ValueError(f"source value must be a string: {target}")
-        elif cast is not None:
-            raise ValueError(f"unsupported binding type: {cast}")
-        set_bound_value(model, target, value)
-        resolved.append({"target": target, "file": relative.as_posix(), "locator": locator,
-                         "sha256": source_hash, "value": value})
-    return resolved
-
-
 def compare_plans(before, after):
     """Show changes in decision values, derived quantities and feasibility."""
     changes = {}
@@ -607,8 +506,6 @@ def main():
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--max-combinations", type=int, default=300000)
     parser.add_argument("--audit-only", action="store_true")
-    parser.add_argument("--input-root", type=Path,
-                        help="actual input directory for explicitly declared source bindings")
     parser.add_argument("--baseline-report", type=Path,
                         help="compare unchanged candidate IDs/versions across scenarios")
     parser.add_argument("--revise-from",
@@ -621,10 +518,7 @@ def main():
     raw = args.problem.read_bytes()
     try:
         data = json.loads(raw.decode("utf-8-sig"), parse_float=Fraction)
-        bindings = bind_source_values(data, args.input_root)
         report = search(data, args.top, args.max_combinations, args.audit_only)
-        if bindings:
-            report["resolved_source_bindings"] = bindings
         if args.baseline_report:
             previous = json.loads(args.baseline_report.read_text(encoding="utf-8-sig"),
                                   parse_float=Fraction)
@@ -646,7 +540,7 @@ def main():
         report["problem_sha256"] = hashlib.sha256(raw).hexdigest()
         serialized = json.dumps(report, ensure_ascii=False, indent=2,
                                 default=to_json_value, allow_nan=False)
-    except (OSError, ValueError, KeyError, TypeError, ArithmeticError, SyntaxError, IndexError) as exc:
+    except (ValueError, KeyError, TypeError, ArithmeticError, SyntaxError) as exc:
         print(f"invalid problem: {exc}", file=sys.stderr)
         return 2
     args.out.parent.mkdir(parents=True, exist_ok=True)

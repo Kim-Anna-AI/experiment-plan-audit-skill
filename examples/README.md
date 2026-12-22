@@ -58,31 +58,3 @@ python3 scripts/evidence_check.py --input examples --index /tmp/plan-demo/source
 ```
 
 The independent model verifies original data values at JSON pointers, domain membership and separately computed cost, finish time, packing, budget, capacity and booking checks. The example is solely a fictional invocation; formal scientific plans must use the actual case sources and output contract.
-
-## Direct source-bound model (v4)
-
-In the same fictional joint example, rather than copying the source's numeric values into the model, use the `source_bindings` interface. This complete reproducible snippet creates a bound copy of the bundled demo model. Run from the Skill root with the work directory created:
-
-```python
-import json
-from pathlib import Path
-
-model = json.loads(Path("examples/demo_joint_problem.json").read_text())
-bindings = []
-for name, source in model["constant_sources"].items():
-    file, pointer = source.split("#", 1)
-    bindings.append({"target": f"/constants/{name}", "file": file, "json_pointer": pointer})
-model["constants"] = {}
-for index, var in enumerate(model["variables"]):
-    file, pointer = var["source"].split("#", 1)
-    bindings.append({"target": f"/variables/{index}/values", "file": file, "json_pointer": pointer})
-    del var["values"]
-model["source_bindings"] = bindings
-Path("/tmp/plan-demo/bound_problem.json").write_text(json.dumps(model, indent=2))
-```
-
-```sh
-python3 scripts/plan_search.py /tmp/plan-demo/bound_problem.json --input-root examples --out /tmp/plan-demo/bound-report.json
-```
-
-The actual 12 direct source bindings produce the same nine assignments, two feasible assignments and winning result as the fictional joint example. The report contains source locations and hashes, while inputs such as unit conversions and scientific constraints remain explicit formulas.
